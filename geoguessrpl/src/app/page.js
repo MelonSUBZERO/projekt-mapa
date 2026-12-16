@@ -32,7 +32,7 @@ const dystans = point1.distanceTo(point2);
     </Marker>
     <MapClick onClick={setPosition} />
   </MapContainer>
-  <p>Siema to odległość: {dystans.toFixed(2)} m</p>
+  <p> {dystans.toFixed(2)} m</p>
   </div>
   
   );
