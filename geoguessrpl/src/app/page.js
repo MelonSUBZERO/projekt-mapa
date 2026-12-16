@@ -27,7 +27,7 @@ const dystans = point1.distanceTo(point2);
     />
     <Marker position={position}>
       <Popup>
-        Pinezka. <br /> W Warszawie.
+        Pinezka <br /> W Warszawie.
       </Popup>
     </Marker>
     <MapClick onClick={setPosition} />
