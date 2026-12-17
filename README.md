@@ -41,7 +41,7 @@ nowa runda dopiero po rozegraniu poprzedniej, miasta w jednej grze się nie powt
 
 ## Limit czasu
 
-60 s na rundę. Pełne punkty do 20 s, potem mnożnik spada liniowo do 0.5 przy 60 s.
-Po 60 s przeglądarka wysyła strzał automatycznie (albo pusty = 0 pkt). Czas liczy serwer.
+60 s na rundę. Mnożnik punktów wynosi ×1 przez pierwsze 15 s, następnie ×0.75, ×0.5 i ×0.25 w kolejnych przedziałach 15-sekundowych.
+Po upływie czasu przeglądarka wysyła zaznaczoną lokację; bez zaznaczenia runda kończy się wynikiem 0 pkt. Czas i punktację liczy serwer.
 
 Test wzorów: `npm run test:geo` (Warszawa–Kraków ≈ 252 km).

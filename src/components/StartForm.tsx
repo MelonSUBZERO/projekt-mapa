@@ -27,10 +27,11 @@ export default function StartForm() {
 
   return (
     <form onSubmit={start} className="start">
-      <input value={nick} onChange={(e) => setNick(e.target.value)} placeholder="Twój nick (2–20 znaków)"
-        maxLength={20} aria-label="Nick" />
-      <button className="btn" disabled={busy}>Graj</button>
-      {err && <p className="err">{err}</p>}
+      <label htmlFor="player-nick">Twój nick</label>
+      <input id="player-nick" value={nick} onChange={(e) => setNick(e.target.value)}
+        placeholder="np. Odkrywca" maxLength={20} autoComplete="nickname" />
+      <button className="btn" disabled={busy}>{busy ? "Tworzenie gry..." : "Zagraj"}</button>
+      {err && <p className="err" role="alert">{err}</p>}
     </form>
   );
 }

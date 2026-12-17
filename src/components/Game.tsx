@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import MapLoader from "./MapLoader";
 import type { LatLng } from "./LeafletMap";
+import { timeFactor } from "@/lib/geo";
 
 type PublicRound = {
   roundId: string; number: number; city: string;
@@ -33,10 +34,12 @@ export default function Game({ gameId }: { gameId: string }) {
   const [left, setLeft] = useState<number | null>(null);
   const offsetRef = useRef(0); // serwer - klient (ms)
   const submittedRef = useRef(false);
+  const timeoutAttemptedRef = useRef(false);
 
   const applyRound = useCallback((r: PublicRound) => {
     offsetRef.current = new Date(r.serverNow).getTime() - Date.now();
     submittedRef.current = false;
+    timeoutAttemptedRef.current = false;
     setRound(r);
     setGuess(null);
     setResult(null);
@@ -93,12 +96,15 @@ export default function Game({ gameId }: { gameId: string }) {
     if (!round || result) { setLeft(null); return; }
     const tick = () => {
       const elapsed = (Date.now() + offsetRef.current - new Date(round.startedAt).getTime()) / 1000;
-      const remaining = Math.max(0, Math.ceil(round.timeLimitSec - elapsed));
+      const remaining = Math.max(0, round.timeLimitSec - elapsed);
       setLeft(remaining);
-      if (remaining === 0) submit(true);
+      if (remaining === 0 && !timeoutAttemptedRef.current) {
+        timeoutAttemptedRef.current = true;
+        submit(true);
+      }
     };
     tick();
-    const t = setInterval(tick, 500);
+    const t = setInterval(tick, 250);
     return () => clearInterval(t);
   }, [round, result, submit]);
 
@@ -116,7 +122,7 @@ export default function Game({ gameId }: { gameId: string }) {
       round={round} guess={guess} setGuess={setGuess}
       result={result} finished={finished} history={history}
       busy={busy} error={error} left={left}
-      onSubmit={() => submit(false)} onNext={startNext}
+      onSubmit={() => submit(left !== null && left <= 0)} onNext={startNext}
     />
   );
 }
@@ -147,13 +153,53 @@ function GameView(p: {
     );
   }
 
-  const canPick = !!p.round && !result && !p.busy;
+  const canPick = !!p.round && !result && !p.busy && (p.left === null || p.left > 0);
+  const expired = p.left !== null && p.left <= 0;
+  const timeLimit = p.round?.timeLimitSec ?? 0;
+  const displayLeft = p.left === null ? null : Math.ceil(p.left);
+  const multiplier = p.left === null ? 1 : timeFactor(timeLimit - p.left);
+  const progress = p.left === null || !timeLimit ? 0 : Math.max(0, Math.min(1, p.left / timeLimit));
+  const urgent = p.left !== null && p.left <= 15;
+
   return (
     <div className="game">
       <header className="bar">
-        <div>Runda <b>{p.roundNo}/{p.totalRounds}</b></div>
-        <div>Suma: <b>{p.total}</b> pkt</div>
-        {p.left !== null && <div className={p.left <= 10 ? "warn" : ""}>⏱ {p.left}s</div>}
+        <div className="game-stats">
+          <div className="bar-stat">
+            <span className="bar-label">Runda</span>
+            <strong>{p.roundNo}<span className="stat-divider">/</span>{p.totalRounds}</strong>
+          </div>
+          <div className="bar-separator" />
+          <div className="bar-stat">
+            <span className="bar-label">Wynik</span>
+            <strong>{p.total}<span className="stat-unit">pkt</span></strong>
+          </div>
+        </div>
+        {p.left !== null && p.round && displayLeft !== null && (
+          <div className={`timer${urgent ? " timer--urgent" : ""}`}>
+            <div className="timer-copy">
+              <span className="bar-label">Pozostały czas</span>
+              <strong className="timer-value">{displayLeft}<span>s</span></strong>
+              <span className="timer-factor">×{multiplier} pkt</span>
+            </div>
+            <div
+              className="timer-track"
+              role="progressbar"
+              aria-label="Pozostały czas rundy"
+              aria-valuemin={0}
+              aria-valuemax={timeLimit}
+              aria-valuenow={displayLeft}
+              aria-valuetext={`${displayLeft} sekund, mnożnik ×${multiplier}`}
+            >
+              <span
+                style={{
+                  transform: `scaleX(${progress})`,
+                  backgroundColor: `hsl(${Math.round(progress * 145)}, 72%, 40%)`,
+                }}
+              />
+            </div>
+          </div>
+        )}
       </header>
 
       <div className="prompt">
@@ -175,6 +221,7 @@ function GameView(p: {
           guess={result ? result.guess : p.guess}
           actual={result ? result.actual : null}
           actualLabel={result?.city}
+          roundId={p.round?.roundId ?? ""}
           canPick={canPick}
           onPick={p.setGuess}
         />
@@ -183,7 +230,9 @@ function GameView(p: {
       <footer className="actions">
         {p.error && <span className="err">{p.error}</span>}
         {!result ? (
-          <button className="btn" disabled={!p.guess || p.busy} onClick={p.onSubmit}>Zatwierdź</button>
+          <button className="btn" disabled={(!p.guess && !expired) || p.busy} onClick={p.onSubmit}>
+            {p.busy ? "Wysyłanie..." : expired && !p.guess ? "Zatwierdź bez strzału" : "Zatwierdź"}
+          </button>
         ) : p.finished ? (
           <button className="btn" onClick={() => setSummary(true)}>Zobacz podsumowanie</button>
         ) : (

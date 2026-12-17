@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { MapContainer, TileLayer, CircleMarker, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
 export type LatLng = { lat: number; lng: number };
 
 const POLAND_BOUNDS: [[number, number], [number, number]] = [[48.9, 13.9], [55.0, 24.3]];
+const MAP_CENTER: [number, number] = [52.1, 19.4];
+const ROUND_START_ZOOM = 7;
 
 function ClickHandler({ enabled, onPick }: { enabled: boolean; onPick: (p: LatLng) => void }) {
   useMapEvents({
@@ -17,17 +19,24 @@ function ClickHandler({ enabled, onPick }: { enabled: boolean; onPick: (p: LatLn
   return null;
 }
 
-function FitResult({ guess, actual }: { guess: LatLng | null; actual: LatLng | null }) {
+function FitResult({ guess, actual, roundId }: { guess: LatLng | null; actual: LatLng | null; roundId: string }) {
   const map = useMap();
+  const lastRoundId = useRef(roundId);
+
   useEffect(() => {
     if (actual && guess) {
-      map.fitBounds([[guess.lat, guess.lng], [actual.lat, actual.lng]], { padding: [60, 60], maxZoom: 9 });
+      map.fitBounds([[guess.lat, guess.lng], [actual.lat, actual.lng]], {
+        padding: [40, 40], maxZoom: 7, animate: true, duration: 0.5,
+      });
     } else if (actual) {
-      map.setView([actual.lat, actual.lng], 8);
-    } else {
-      map.fitBounds(POLAND_BOUNDS);
+      map.setView([actual.lat, actual.lng], Math.min(map.getZoom(), 6), {
+        animate: true, duration: 0.5,
+      });
+    } else if (lastRoundId.current !== roundId) {
+      map.setView(MAP_CENTER, ROUND_START_ZOOM, { animate: true, duration: 0.5 });
     }
-  }, [guess, actual, map]);
+    lastRoundId.current = roundId;
+  }, [guess, actual, map, roundId]);
   return null;
 }
 
@@ -35,18 +44,23 @@ type Props = {
   guess: LatLng | null;
   actual: LatLng | null;
   actualLabel?: string;
+  roundId: string;
   canPick: boolean;
   onPick: (p: LatLng) => void;
 };
 
-export default function LeafletMap({ guess, actual, actualLabel, canPick, onPick }: Props) {
+export default function LeafletMap({ guess, actual, actualLabel, roundId, canPick, onPick }: Props) {
   return (
     <MapContainer
-      bounds={POLAND_BOUNDS}
+      center={MAP_CENTER}
+      zoom={ROUND_START_ZOOM}
       maxBounds={POLAND_BOUNDS}
       maxBoundsViscosity={1}
       minZoom={5}
       maxZoom={10}
+      zoomSnap={0.5}
+      zoomDelta={0.5}
+      wheelPxPerZoomLevel={120}
       style={{ height: "100%", width: "100%", cursor: canPick ? "crosshair" : "grab" }}
     >
       <TileLayer
@@ -54,7 +68,7 @@ export default function LeafletMap({ guess, actual, actualLabel, canPick, onPick
         attribution='&copy; OpenStreetMap &copy; CARTO'
       />
       <ClickHandler enabled={canPick} onPick={onPick} />
-      <FitResult guess={guess} actual={actual} />
+      <FitResult guess={guess} actual={actual} roundId={roundId} />
       {guess && (
         <CircleMarker center={[guess.lat, guess.lng]} radius={9}
           pathOptions={{ color: "#fff", weight: 2, fillColor: "#e11d48", fillOpacity: 1 }} />
